@@ -1,0 +1,946 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "strategy": {
+      "default": "conventional-commits",
+      "description": "How versions and changelogs are determined: conventional-commits (git-cliff) or changesets (.changeset directory).",
+      "type": "string",
+      "enum": [
+        "conventional-commits",
+        "changesets"
+      ]
+    },
+    "branch": {
+      "description": "Branch to release from. Defaults to the CI default branch, then \"main\".",
+      "type": "string",
+      "minLength": 1
+    },
+    "branch-prefix": {
+      "default": "relwolf/",
+      "description": "Prefix of the release branch.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]*$"
+    },
+    "cliff-config": {
+      "description": "Path to the git-cliff config. Defaults to git-cliff's own discovery.",
+      "type": "string",
+      "minLength": 1
+    },
+    "rewrite-changelog": {
+      "default": false,
+      "description": "Regenerate the whole changelog of every released package when the git-cliff config changed since its last release.",
+      "type": "boolean"
+    },
+    "pre-commit-script": {
+      "description": "Script in the working tree (path relative to the repository root) that runs after the release files are written and before they are committed. Everything it changes ends up in the release commit.",
+      "type": "string",
+      "minLength": 1
+    },
+    "pre-commit-script-tokens": {
+      "default": false,
+      "description": "Pass RELWOLF_TOKEN, GITHUB_TOKEN, GITLAB_TOKEN and GITEA_TOKEN to the pre-commit-script; they are removed from its environment by default.",
+      "type": "boolean"
+    },
+    "pull-request-title": {
+      "description": "Title of the release request (single line). Placeholders: ${tags}, ${version}.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\r\\n]+$"
+    },
+    "pull-request-body": {
+      "description": "Body template of the release request; must contain ${notes} exactly once. Placeholders: ${tags}, ${version}, ${releases}, ${hint}, ${release}, ${notes}.",
+      "type": "string",
+      "minLength": 1
+    },
+    "release-commit-message": {
+      "description": "Message of the release commit (may span several lines). Defaults to the request title. Placeholders: ${tags}, ${version}.",
+      "type": "string",
+      "minLength": 1
+    },
+    "release-name": {
+      "default": "${tag}",
+      "description": "Title template of the created releases. Placeholders: ${tag}, ${version}, ${component}.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\r\\n]+$"
+    },
+    "tag-template": {
+      "default": "${component}-v${version}",
+      "description": "Tag format. Must contain ${version} exactly once and may contain ${component} once.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._/@${}-]+$"
+    },
+    "labels": {
+      "default": {},
+      "description": "Labels used to track release requests.",
+      "type": "object",
+      "properties": {
+        "pending": {
+          "description": "Label of open release requests (\"relwolf: pending\").",
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^,\\r\\n]+$"
+        },
+        "tagged": {
+          "description": "Label of merged and tagged release requests (\"relwolf: tagged\").",
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^,\\r\\n]+$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "draft": {
+      "default": false,
+      "description": "Open the release request as draft.",
+      "type": "boolean"
+    },
+    "release-emoji": {
+      "default": false,
+      "description": "Prefix the default release title with a random emoji.",
+      "type": "boolean"
+    },
+    "changelog-links": {
+      "default": false,
+      "description": "Link the changelogs of all other packages in the header of the changelog of the root package.",
+      "type": "boolean"
+    },
+    "changelog-links-text": {
+      "default": "For changes to individual components, see their changelogs:",
+      "description": "Text above the links of `changelog-links`.",
+      "type": "string",
+      "minLength": 1
+    },
+    "no-changes-text": {
+      "default": "No changes, version bumped to stay in sync.",
+      "description": "Text for packages that were only released to follow linked packages; empty to add nothing.",
+      "type": "string"
+    },
+    "assignees": {
+      "default": [],
+      "description": "Usernames assigned when the release request is created.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+      }
+    },
+    "reviewers": {
+      "default": [],
+      "description": "Usernames requested as reviewers when the request is created.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+      }
+    },
+    "messages": {
+      "default": [],
+      "description": "Messages sent to webhooks (URL from RELWOLF_MESSAGE_WEBHOOK_URL or the webhook-url-env of the entry) when releases were created.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "slack",
+              "teams",
+              "webhook"
+            ],
+            "description": "slack: Slack incoming webhook; teams: Microsoft Teams Workflows webhook; webhook: generic JSON POST."
+          },
+          "sources": {
+            "description": "Release notes in the message, combined in this order: release (body of the created release), changelog (notes of the tag), ai-release, ai-changelog, ai-file:<file> (an entry of ai-release-notes.additional-files). Default: release.",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^(?:release|changelog|ai-release|ai-changelog|ai-file:.+)$"
+            }
+          },
+          "packages": {
+            "description": "Packages (component name or path) that get these release notes; all packages if omitted.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "exclude-packages": {
+            "description": "Packages (component name or path) that do not get these release notes.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "webhook-url-env": {
+            "description": "Name of the environment variable holding the webhook URL of this entry (a secret). Default: RELWOLF_MESSAGE_WEBHOOK_URL.",
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "template": {
+            "description": "Markdown template instead of the built-in one. Placeholders: ${releases}, ${tags}, ${version}, ${name}, ${url}, ${notes}.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "ai-release-notes": {
+      "description": "AI generated release notes. Enabled by changelog, release and/or at least one entry of additional-files; the other options are only defaults for them.",
+      "default": {},
+      "type": "object",
+      "properties": {
+        "provider": {
+          "description": "copilot-cli (default) runs the GitHub Copilot CLI; openai calls an OpenAI-compatible API (base-url and model required); anthropic calls the Claude API directly (model required).",
+          "type": "string",
+          "enum": [
+            "copilot-cli",
+            "openai",
+            "anthropic"
+          ]
+        },
+        "base-url": {
+          "description": "Base URL of the API (`/chat/completions` is appended for openai, `/messages` for anthropic); required with provider openai, defaults to https://api.anthropic.com/v1 with anthropic.",
+          "type": "string",
+          "format": "uri"
+        },
+        "token-url": {
+          "description": "OAuth 2.0 token endpoint (client credentials grant) for provider openai: relwolf fetches an access token with RELWOLF_AI_CLIENT_ID and RELWOLF_AI_CLIENT_SECRET instead of using RELWOLF_AI_API_KEY.",
+          "type": "string",
+          "format": "uri"
+        },
+        "model": {
+          "description": "Model name; the default of the Copilot CLI if omitted, required with provider openai and anthropic.",
+          "type": "string",
+          "minLength": 1
+        },
+        "context": {
+          "description": "Release context sent to the model: generated changelog content, all commits (default), or the full code diff since the previous release.",
+          "type": "string",
+          "enum": [
+            "changelog",
+            "commits",
+            "full-diff"
+          ]
+        },
+        "audience": {
+          "description": "Audience of the release notes as free text, e.g. users (default) for feature-focused notes, developers for technical notes, or your own like \"product managers\".",
+          "type": "string",
+          "minLength": 1
+        },
+        "include-paths": {
+          "description": "Globs from the repository root; only matching files are part of the full-diff context (default: all files).",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "exclude-paths": {
+          "description": "Globs from the repository root excluded from the full-diff context, applied after include-paths.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "language": {
+          "description": "Language of the release notes (default English).",
+          "type": "string",
+          "minLength": 1
+        },
+        "input-price": {
+          "description": "Price in USD per million input tokens; with it and/or output-price, the usage comment in the release request shows the estimated cost.",
+          "type": "number",
+          "minimum": 0
+        },
+        "output-price": {
+          "description": "Price in USD per million output tokens.",
+          "type": "number",
+          "minimum": 0
+        },
+        "max-input-chars": {
+          "description": "Upper bound for the context sent to the model, in characters (default 30000); false removes the limit.",
+          "anyOf": [
+            {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "boolean",
+              "const": false
+            }
+          ]
+        },
+        "max-output-tokens": {
+          "description": "Upper bound for the tokens the model may generate (max_tokens in the request). Models that reason count their thinking against it, so raise it if answers are cut off or empty. Defaults to 4096 with anthropic and to the default of the API with openai.",
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "request-body": {
+          "description": "Additional top-level fields of the request body for the providers openai and anthropic, e.g. reasoning_effort: none or chat_template_kwargs to switch off thinking. Replaces the object of the top level if set; model, messages, system and stream cannot be set.",
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "prompt": {
+          "description": "Instructions for the model instead of the built-in ones. Placeholders: ${language}, ${tag}, ${version}, ${component}, ${audience}.",
+          "type": "string",
+          "minLength": 1
+        },
+        "generate": {
+          "description": "always (default) generates the release notes on every run where the commits changed; manual only generates them in a run with RELWOLF_GENERATE_AI_RELEASE_NOTES=true, e.g. just before the release request is merged.",
+          "type": "string",
+          "enum": [
+            "always",
+            "manual"
+          ]
+        },
+        "usage-comment": {
+          "description": "Adds a comment to the release request with the tokens and estimated cost (see input-price / output-price) of the last run and of all runs (default false).",
+          "type": "boolean"
+        },
+        "changelog": {
+          "description": "Adds release notes to the changelog: true, or an object with its own options (and packages / exclude-packages).",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "description": "copilot-cli (default) runs the GitHub Copilot CLI; openai calls an OpenAI-compatible API (base-url and model required); anthropic calls the Claude API directly (model required).",
+                  "type": "string",
+                  "enum": [
+                    "copilot-cli",
+                    "openai",
+                    "anthropic"
+                  ]
+                },
+                "base-url": {
+                  "description": "Base URL of the API (`/chat/completions` is appended for openai, `/messages` for anthropic); required with provider openai, defaults to https://api.anthropic.com/v1 with anthropic.",
+                  "type": "string",
+                  "format": "uri"
+                },
+                "token-url": {
+                  "description": "OAuth 2.0 token endpoint (client credentials grant) for provider openai: relwolf fetches an access token with RELWOLF_AI_CLIENT_ID and RELWOLF_AI_CLIENT_SECRET instead of using RELWOLF_AI_API_KEY.",
+                  "type": "string",
+                  "format": "uri"
+                },
+                "model": {
+                  "description": "Model name; the default of the Copilot CLI if omitted, required with provider openai and anthropic.",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "context": {
+                  "description": "Release context sent to the model: generated changelog content, all commits (default), or the full code diff since the previous release.",
+                  "type": "string",
+                  "enum": [
+                    "changelog",
+                    "commits",
+                    "full-diff"
+                  ]
+                },
+                "audience": {
+                  "description": "Audience of the release notes as free text, e.g. users (default) for feature-focused notes, developers for technical notes, or your own like \"product managers\".",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "include-paths": {
+                  "description": "Globs from the repository root; only matching files are part of the full-diff context (default: all files).",
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "exclude-paths": {
+                  "description": "Globs from the repository root excluded from the full-diff context, applied after include-paths.",
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "language": {
+                  "description": "Language of the release notes (default English).",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "input-price": {
+                  "description": "Price in USD per million input tokens; with it and/or output-price, the usage comment in the release request shows the estimated cost.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "output-price": {
+                  "description": "Price in USD per million output tokens.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "max-input-chars": {
+                  "description": "Upper bound for the context sent to the model, in characters (default 30000); false removes the limit.",
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "boolean",
+                      "const": false
+                    }
+                  ]
+                },
+                "max-output-tokens": {
+                  "description": "Upper bound for the tokens the model may generate (max_tokens in the request). Models that reason count their thinking against it, so raise it if answers are cut off or empty. Defaults to 4096 with anthropic and to the default of the API with openai.",
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "request-body": {
+                  "description": "Additional top-level fields of the request body for the providers openai and anthropic, e.g. reasoning_effort: none or chat_template_kwargs to switch off thinking. Replaces the object of the top level if set; model, messages, system and stream cannot be set.",
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                },
+                "prompt": {
+                  "description": "Instructions for the model instead of the built-in ones. Placeholders: ${language}, ${tag}, ${version}, ${component}, ${audience}.",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "packages": {
+                  "description": "Packages (component name or path) that get these release notes; all packages if omitted.",
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "exclude-packages": {
+                  "description": "Packages (component name or path) that do not get these release notes.",
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "release": {
+          "description": "Adds release notes to the body of the created release: true, or an object with its own options (and packages / exclude-packages).",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "description": "copilot-cli (default) runs the GitHub Copilot CLI; openai calls an OpenAI-compatible API (base-url and model required); anthropic calls the Claude API directly (model required).",
+                  "type": "string",
+                  "enum": [
+                    "copilot-cli",
+                    "openai",
+                    "anthropic"
+                  ]
+                },
+                "base-url": {
+                  "description": "Base URL of the API (`/chat/completions` is appended for openai, `/messages` for anthropic); required with provider openai, defaults to https://api.anthropic.com/v1 with anthropic.",
+                  "type": "string",
+                  "format": "uri"
+                },
+                "token-url": {
+                  "description": "OAuth 2.0 token endpoint (client credentials grant) for provider openai: relwolf fetches an access token with RELWOLF_AI_CLIENT_ID and RELWOLF_AI_CLIENT_SECRET instead of using RELWOLF_AI_API_KEY.",
+                  "type": "string",
+                  "format": "uri"
+                },
+                "model": {
+                  "description": "Model name; the default of the Copilot CLI if omitted, required with provider openai and anthropic.",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "context": {
+                  "description": "Release context sent to the model: generated changelog content, all commits (default), or the full code diff since the previous release.",
+                  "type": "string",
+                  "enum": [
+                    "changelog",
+                    "commits",
+                    "full-diff"
+                  ]
+                },
+                "audience": {
+                  "description": "Audience of the release notes as free text, e.g. users (default) for feature-focused notes, developers for technical notes, or your own like \"product managers\".",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "include-paths": {
+                  "description": "Globs from the repository root; only matching files are part of the full-diff context (default: all files).",
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "exclude-paths": {
+                  "description": "Globs from the repository root excluded from the full-diff context, applied after include-paths.",
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "language": {
+                  "description": "Language of the release notes (default English).",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "input-price": {
+                  "description": "Price in USD per million input tokens; with it and/or output-price, the usage comment in the release request shows the estimated cost.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "output-price": {
+                  "description": "Price in USD per million output tokens.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "max-input-chars": {
+                  "description": "Upper bound for the context sent to the model, in characters (default 30000); false removes the limit.",
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "boolean",
+                      "const": false
+                    }
+                  ]
+                },
+                "max-output-tokens": {
+                  "description": "Upper bound for the tokens the model may generate (max_tokens in the request). Models that reason count their thinking against it, so raise it if answers are cut off or empty. Defaults to 4096 with anthropic and to the default of the API with openai.",
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "request-body": {
+                  "description": "Additional top-level fields of the request body for the providers openai and anthropic, e.g. reasoning_effort: none or chat_template_kwargs to switch off thinking. Replaces the object of the top level if set; model, messages, system and stream cannot be set.",
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                },
+                "prompt": {
+                  "description": "Instructions for the model instead of the built-in ones. Placeholders: ${language}, ${tag}, ${version}, ${component}, ${audience}.",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "packages": {
+                  "description": "Packages (component name or path) that get these release notes; all packages if omitted.",
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "exclude-packages": {
+                  "description": "Packages (component name or path) that do not get these release notes.",
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "additional-files": {
+          "default": [],
+          "description": "Additional Markdown files with their own release notes; unset options are inherited from the top level.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "description": "copilot-cli (default) runs the GitHub Copilot CLI; openai calls an OpenAI-compatible API (base-url and model required); anthropic calls the Claude API directly (model required).",
+                "type": "string",
+                "enum": [
+                  "copilot-cli",
+                  "openai",
+                  "anthropic"
+                ]
+              },
+              "base-url": {
+                "description": "Base URL of the API (`/chat/completions` is appended for openai, `/messages` for anthropic); required with provider openai, defaults to https://api.anthropic.com/v1 with anthropic.",
+                "type": "string",
+                "format": "uri"
+              },
+              "token-url": {
+                "description": "OAuth 2.0 token endpoint (client credentials grant) for provider openai: relwolf fetches an access token with RELWOLF_AI_CLIENT_ID and RELWOLF_AI_CLIENT_SECRET instead of using RELWOLF_AI_API_KEY.",
+                "type": "string",
+                "format": "uri"
+              },
+              "model": {
+                "description": "Model name; the default of the Copilot CLI if omitted, required with provider openai and anthropic.",
+                "type": "string",
+                "minLength": 1
+              },
+              "context": {
+                "description": "Release context sent to the model: generated changelog content, all commits (default), or the full code diff since the previous release.",
+                "type": "string",
+                "enum": [
+                  "changelog",
+                  "commits",
+                  "full-diff"
+                ]
+              },
+              "audience": {
+                "description": "Audience of the release notes as free text, e.g. users (default) for feature-focused notes, developers for technical notes, or your own like \"product managers\".",
+                "type": "string",
+                "minLength": 1
+              },
+              "include-paths": {
+                "description": "Globs from the repository root; only matching files are part of the full-diff context (default: all files).",
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "exclude-paths": {
+                "description": "Globs from the repository root excluded from the full-diff context, applied after include-paths.",
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "language": {
+                "description": "Language of the release notes (default English).",
+                "type": "string",
+                "minLength": 1
+              },
+              "input-price": {
+                "description": "Price in USD per million input tokens; with it and/or output-price, the usage comment in the release request shows the estimated cost.",
+                "type": "number",
+                "minimum": 0
+              },
+              "output-price": {
+                "description": "Price in USD per million output tokens.",
+                "type": "number",
+                "minimum": 0
+              },
+              "max-input-chars": {
+                "description": "Upper bound for the context sent to the model, in characters (default 30000); false removes the limit.",
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "boolean",
+                    "const": false
+                  }
+                ]
+              },
+              "max-output-tokens": {
+                "description": "Upper bound for the tokens the model may generate (max_tokens in the request). Models that reason count their thinking against it, so raise it if answers are cut off or empty. Defaults to 4096 with anthropic and to the default of the API with openai.",
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "request-body": {
+                "description": "Additional top-level fields of the request body for the providers openai and anthropic, e.g. reasoning_effort: none or chat_template_kwargs to switch off thinking. Replaces the object of the top level if set; model, messages, system and stream cannot be set.",
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "prompt": {
+                "description": "Instructions for the model instead of the built-in ones. Placeholders: ${language}, ${tag}, ${version}, ${component}, ${audience}.",
+                "type": "string",
+                "minLength": 1
+              },
+              "packages": {
+                "description": "Packages (component name or path) that get these release notes; all packages if omitted.",
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "exclude-packages": {
+                "description": "Packages (component name or path) that do not get these release notes.",
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "file": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Markdown file (repository-relative) that gets a new entry per release. ${path} and ${component} are replaced per package, which writes one file per package."
+              },
+              "file-title": {
+                "default": "Release summaries",
+                "description": "First-level heading of the release notes file. ${path} and ${component} are replaced per package.",
+                "type": "string",
+                "minLength": 1
+              },
+              "entry-title": {
+                "description": "Title of every entry (without date and link). Placeholders: ${version}, ${tag}, ${component}. Default: the version, prefixed with the component if there is one.",
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "file"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "http-timeout": {
+      "default": 120,
+      "description": "Seconds an API request attempt may take before it is aborted (1 to 3600). Timed out requests are retried, except POST requests.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 3600
+    },
+    "patch-types": {
+      "default": [
+        "fix"
+      ],
+      "description": "Commit types that trigger a patch release.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9-]*$"
+      }
+    },
+    "minor-types": {
+      "default": [
+        "feat"
+      ],
+      "description": "Commit types that trigger a minor release. Breaking changes always trigger a major release.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9-]*$"
+      }
+    },
+    "exclude-paths": {
+      "default": [],
+      "description": "Globs from the repository root whose changes never count.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "bootstrap-sha": {
+      "description": "History up to and including this commit is ignored for packages without a release tag.",
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{7,40}$"
+    },
+    "separate-pull-requests": {
+      "default": false,
+      "description": "Create one release request per package or linked group.",
+      "type": "boolean"
+    },
+    "linked-versions": {
+      "default": false,
+      "description": "true: all packages share one version; or a list of groups of package paths that share one.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "array",
+          "items": {
+            "minItems": 2,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ]
+    },
+    "linked-tags": {
+      "default": "per-package",
+      "description": "per-package: every package gets its own tag; single: one tag and release per linked group.",
+      "type": "string",
+      "enum": [
+        "per-package",
+        "single"
+      ]
+    },
+    "prerelease": {
+      "description": "Pre-release identifier for all packages, e.g. \"beta\".",
+      "type": "string",
+      "pattern": "^[0-9A-Za-z-]+$"
+    },
+    "bump-minor-pre-major": {
+      "default": true,
+      "description": "Breaking changes only bump the minor version before 1.0.0 (default for all packages).",
+      "type": "boolean"
+    },
+    "updaters": {
+      "default": [],
+      "description": "Files with component markers (x-relwolf-version:<component>) that get the versions of several packages.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "generic",
+            "description": "Kind of file to update; only \"generic\" is supported."
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "File to update, relative to the repository root. May be a glob."
+          }
+        },
+        "required": [
+          "type",
+          "path"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "packages": {
+      "default": {
+        ".": {
+          "updaters": []
+        }
+      },
+      "description": "Packages by path relative to the repository root (\".\" for the root).",
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "component": {
+            "description": "Tag prefix of the package. Optional for a single package, required for every other package.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          },
+          "changelog-path": {
+            "description": "Changelog file, relative to the package path.",
+            "type": "string",
+            "minLength": 1
+          },
+          "changelog-title": {
+            "description": "Title (first-level heading) of the changelog, replacing the one of the git-cliff header. Placeholder: ${component}.",
+            "type": "string",
+            "minLength": 1
+          },
+          "updaters": {
+            "default": [],
+            "description": "Files in which the version is updated.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "package-json",
+                    "pom-xml",
+                    "gradle",
+                    "pyproject",
+                    "cargo",
+                    "dotnet",
+                    "helm",
+                    "json",
+                    "yaml",
+                    "toml",
+                    "generic"
+                  ],
+                  "description": "Kind of file to update."
+                },
+                "path": {
+                  "description": "File to update, relative to the package path. Defaults to the usual file of the type; required for json, yaml, toml and generic.",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "key": {
+                  "description": "Dotted key path of the version (json, yaml and toml updaters).",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "query": {
+                  "description": "JSONPath (RFC 9535) of the string to update, e.g. \"$.items[?@.name=='a'].version\"; alternative to \"key\" (json, yaml and toml updaters).",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "multi-match": {
+                  "description": "Update every match of \"query\" instead of failing if there is more than one. Default: false.",
+                  "type": "boolean"
+                },
+                "lockfiles": {
+                  "description": "Also update the lockfiles next to the manifest.",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "prerelease": {
+            "description": "Pre-release identifier of this package, e.g. \"beta\".",
+            "type": "string",
+            "pattern": "^[0-9A-Za-z-]+$"
+          },
+          "bump-minor-pre-major": {
+            "description": "Breaking changes only bump the minor version before 1.0.0 (overrides the global value).",
+            "type": "boolean"
+          },
+          "initial-version": {
+            "description": "First stable version if the package has no release tag yet.",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false,
+  "title": "relwolf.yaml",
+  "description": "Configuration of relwolf."
+}

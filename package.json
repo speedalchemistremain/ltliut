@@ -1,0 +1,74 @@
+{
+  "name": "relwolf",
+  "version": "0.21.1",
+  "description": "Releases, without the release hassle. Automate your releases with Conventional Commits. Review every change before it ships.",
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "repository": "https://github.com/lupiq/relwolf",
+  "license": "MIT",
+  "author": "lupiq",
+  "bin": {
+    "relwolf": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": "26.15.1"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "schema": "UPDATE_SCHEMA=1 vitest run test/schema.test.ts",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
+    "start": "node dist/cli.js",
+    "docs:dev": "vitepress dev docs",
+    "docs:build": "vitepress build docs",
+    "docs:preview": "vitepress preview docs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint --flag unstable_native_nodejs_ts_config .",
+    "prepare": "husky || true"
+  },
+  "dependencies": {
+    "@changesets/apply-release-plan": "8.2.0",
+    "@changesets/assemble-release-plan": "7.1.0",
+    "@changesets/changelog-git": "1.0.1",
+    "@changesets/changelog-github": "2.0.1",
+    "@changesets/config": "4.1.0",
+    "@changesets/pre": "3.0.1",
+    "@changesets/read": "1.1.0",
+    "@decimalturn/toml-patch": "3.3.6",
+    "@manypkg/get-packages": "3.1.0",
+    "git-cliff": "2.14.2",
+    "json-p3": "3.1.0",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@changesets/types": "7.1.0",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "@commitlint/types": "21.3.0",
+    "@eslint/js": "10.0.1",
+    "@fontsource-variable/hanken-grotesk": "5.3.1",
+    "@fontsource/just-another-hand": "5.3.1",
+    "@fontsource/questrial": "5.3.1",
+    "@types/node": "26.6.12",
+    "@typescript/native": "npm:typescript@7.1.2",
+    "@vitest/coverage-v8": "5.1.2",
+    "cspell": "10.7.0",
+    "eslint": "10.17.0",
+    "husky": "9.1.7",
+    "lint-staged": "17.7.1",
+    "prettier": "3.10.3",
+    "prettier-plugin-organize-imports": "4.3.0",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "typescript-eslint": "8.77.0",
+    "vitepress": "1.6.4",
+    "vitest": "5.1.2",
+    "vue": "3.5.48"
+  }
+}
